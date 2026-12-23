@@ -76,6 +76,7 @@ Usage: app-router-audit [directory] [options]
 
 Options:
   -f, --format <type>     Output format: pretty (default), json, github, compact
+  -o, --output <path>     Write the report to a UTF-8 file instead of stdout
       --fail-on <level>   Exit code 1 threshold: error (default), warn, info, none
   -c, --config <path>     Path to JSON config file
       --rule <id>         Run only the specified rule (repeatable or comma-separated)
@@ -90,6 +91,10 @@ Options:
 
 Options that take a value also accept `--option=value` (for example, `--format=json`).
 
+Use `--format=json --output=reports/audit.json` to save a report without shell
+redirection. Relative output paths start at the current working directory;
+missing parent directories are created and existing reports are overwritten.
+
 `--format compact` prints one `file:line:col severity [ruleId] message` line per
 finding for quickfix lists and CI logs. It produces no output when there are no
 findings to display. Use `--quiet` to print only errors; the exit code still
@@ -99,7 +104,7 @@ follows `--fail-on`.
 
 - `0` — Scan completed and stayed below the `--fail-on` threshold.
 - `1` — One or more findings met or exceeded the `--fail-on` threshold.
-- `2` — Invalid CLI flags, unreadable config, or missing target directory.
+- `2` — Invalid CLI flags, unreadable config, missing target directory, or unwritable output path.
 
 ## Inline Suppressions
 

@@ -12,6 +12,7 @@ interface ParsedArgs {
   format: OutputFormat;
   failOn: FailOnLevel;
   configPath?: string;
+  outputPath?: string;
   onlyRules: string[];
   ignoreRules: string[];
   init: boolean;
@@ -28,6 +29,7 @@ Fast, zero-dependency static auditor for Next.js App Router projects.
 
 Options:
   -f, --format <type>     Output format: pretty (default), json, github, compact
+  -o, --output <path>     Write the report to a UTF-8 file instead of stdout
       --fail-on <level>   Exit code 1 threshold: error (default), warn, info, none
   -c, --config <path>     Path to JSON config file
       --rule <id>         Run only the specified rule (repeatable or comma-separated)
@@ -45,7 +47,7 @@ Examples:
   npx app-router-audit --init
   npx app-router-audit
   npx app-router-audit ./my-app --fail-on warn
-  npx app-router-audit --format json > audit.json
+  npx app-router-audit --format json --output reports/audit.json
   npx app-router-audit --format github --fail-on error
 `;
 
@@ -112,6 +114,10 @@ function parseArgs(argv: string[]): ParsedArgs {
         throw new Error(`Invalid --fail-on level '${value ?? ""}'. Expected error, warn, info, or none.`);
       }
       args.failOn = value;
+    } else if (option === "-o" || option === "--output") {
+      const value = takeValue();
+      if (!value || (equals === -1 && value.startsWith("-"))) throw new Error("Missing path after --output.");
+      args.outputPath = value;
     } else if (option === "-c" || option === "--config") {
       const value = takeValue();
       if (!value) throw new Error("Missing path after --config.");
@@ -216,14 +222,30 @@ export async function runCli(argv: string[]): Promise<number> {
         }
       : result;
 
+    let report: string;
     if (args.format === "json") {
-      process.stdout.write(`${formatJson(result)}\n`);
-    } else if (args.format === "github" || args.format === "compact") {
-      const output = args.format === "github" ? formatGitHub(displayResult) : formatCompact(displayResult);
-      if (output) process.stdout.write(`${output}\n`);
+      report = formatJson(result);
+    } else if (args.format === "github") {
+      report = formatGitHub(displayResult);
+    } else if (args.format === "compact") {
+      report = formatCompact(displayResult);
     } else {
-      const useColor = !args.noColor && Boolean(process.stdout.isTTY);
-      process.stdout.write(`${formatPretty(displayResult, useColor)}\n`);
+      const useColor = !args.outputPath && !args.noColor && Boolean(process.stdout.isTTY);
+      report = formatPretty(displayResult, useColor);
+    }
+
+    const output = report ? `${report}\n` : "";
+    if (args.outputPath) {
+      try {
+        fs.mkdirSync(path.dirname(args.outputPath), { recursive: true });
+        fs.writeFileSync(args.outputPath, output, "utf8");
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        process.stderr.write(`Error: Failed to write output to '${args.outputPath}': ${message}\n`);
+        return 2;
+      }
+    } else if (output) {
+      process.stdout.write(output);
     }
 
     return result.passed ? 0 : 1;

@@ -24,8 +24,9 @@ function createTempProject(files: Record<string, string>): string {
   return dir;
 }
 
-function runBin(args: string[]) {
+function runBin(args: string[], cwd?: string) {
   return spawnSync(process.execPath, [BIN_PATH, ...args], {
+    cwd,
     encoding: "utf8",
   });
 }
@@ -42,6 +43,7 @@ describe("CLI", () => {
     assert.equal(help.status, 0);
     assert.match(help.stdout, /Usage: app-router-audit/);
     assert.match(help.stdout, /--init/);
+    assert.match(help.stdout, /-o, --output <path>/);
     assert.match(help.stdout, /--format[^\n]*\bcompact\b/);
     assert.match(help.stdout, /--option=value/);
 
@@ -124,6 +126,56 @@ describe("CLI", () => {
 
     const badFlag = runBin(["--nope"]);
     assert.equal(badFlag.status, 2);
+  });
+
+  it("writes formatted reports to nested UTF-8 files instead of stdout", () => {
+    const dir = createTempProject({
+      "app/café/page.tsx": "export default function Page() { return <img src='/x.png' alt='x' />; }\n",
+    });
+    const cwd = createTempProject({});
+    const report = "reports/nested/audit=résumé.txt";
+    for (const [format, flags, expected] of [
+      ["pretty", ["--output", report], /WARN\s/],
+      ["json", ["-o", report], /"passed": false/],
+      ["compact", [`--output=${report}`], /warn \[route-img-element\]/],
+      ["github", [`-o=${report}`], /::warning file=/],
+    ] as const) {
+      const result = runBin([dir, "--fail-on=warn", `--format=${format}`, ...flags], cwd);
+      assert.equal(result.status, 1, result.stderr);
+      assert.equal(result.stdout, "");
+      const content = fs.readFileSync(path.join(cwd, report), "utf8");
+      assert.match(content, expected);
+      assert.ok(content.includes("app/café/page.tsx"));
+      assert.ok(!content.startsWith("\uFEFF"));
+      assert.ok(content.endsWith("\n"));
+    }
+  });
+
+  it("overwrites stale output even when there are no annotations", () => {
+    const dir = createTempProject({ "report.txt": "stale\n" });
+    const written = runBin([dir, "-f", "github", "-o", "report.txt"], dir);
+    assert.equal(written.status, 0, written.stderr);
+    assert.equal(written.stdout, "");
+    assert.equal(fs.readFileSync(path.join(dir, "report.txt"), "utf8"), "");
+  });
+
+  it("returns exit code 2 for missing or unwritable output paths", () => {
+    const dir = createTempProject({});
+    for (const flags of [["--output"], ["-o="], ["--output="], ["-o", "--quiet"]]) {
+      const result = runBin(flags, dir);
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /Missing path after --output/);
+      assert.equal(result.stdout, "");
+    }
+    const file = path.join(dir, "not-a-directory");
+    fs.writeFileSync(file, "");
+    for (const outputPath of [dir, path.join(file, "report.txt")]) {
+      const result = runBin([dir, "-o", outputPath]);
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /output/i);
+      assert.ok(result.stderr.includes(outputPath));
+      assert.equal(result.stdout, "");
+    }
   });
 
   it("writes one compact line per finding with no summary", () => {
