@@ -243,6 +243,22 @@ describe("scanProject", () => {
     );
   });
 
+  for (const ext of ["cts", "cjs"]) {
+    it(`flags index.${ext} only at three or more wildcard re-exports`, () => {
+      const two = "export * from './a';\nexport * from './b';";
+      const three = `${two}\nexport * from './c';`;
+      const flagged = `lib/large/index.${ext}`;
+      const rootDir = createFixture({
+        [flagged]: three,
+        [`lib/small/index.${ext}`]: two,
+        [`lib/helpers.${ext}`]: three,
+      });
+
+      const { findings } = scanProject({ rootDir, onlyRules: ["barrel-wildcard-reexport"] });
+      assert.deepEqual(findings.map((f) => f.file), [flagged]);
+    });
+  }
+
   it("respects inline suppressions, ancestor boundaries, client packages, and barrel detection", () => {
     const root = createFixture({
       "app/error.tsx": "'use client';\nexport default function ErrorPage() { return <p>Err</p>; }\n",

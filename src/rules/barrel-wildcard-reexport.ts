@@ -14,7 +14,7 @@ export const barrelWildcardReexportRule: RuleDefinition = {
 
     for (const file of ctx.files.values()) {
       const base = path.posix.basename(file.relPath);
-      if (!/^index\.(ts|tsx|js|jsx|mts|mjs)$/.test(base)) continue;
+      if (!/^index\.(ts|tsx|js|jsx|mts|mjs|cts|cjs)$/.test(base)) continue;
 
       const wildcards = file.parsed.imports.filter((imp) => imp.isWildcardReexport);
       if (wildcards.length < WILDCARD_THRESHOLD) continue;
