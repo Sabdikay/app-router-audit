@@ -102,7 +102,7 @@ function detectAppDir(rootDir: string): string | null {
   return null;
 }
 
-function loadEnvExampleKeys(rootDir: string, filenames: string[]): Set<string> | null {
+function loadEnvExampleKeys(rootDir: string, filenames: string[]): { filename: string; keys: Set<string> } | null {
   for (const name of filenames) {
     const fullPath = path.join(rootDir, name);
     if (!fs.existsSync(fullPath)) continue;
@@ -115,7 +115,7 @@ function loadEnvExampleKeys(rootDir: string, filenames: string[]): Set<string> |
         const match = /^(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=/.exec(line);
         if (match) keys.add(match[1]!);
       }
-      return keys;
+      return { filename: name, keys };
     } catch {
       continue;
     }
@@ -251,7 +251,7 @@ export function createProjectContext(rootDir: string, config: AuditConfig): Proj
 
   const appDirRelPath = detectAppDir(resolvedRoot);
   const routes = buildRoutes(files, appDirRelPath);
-  const envExampleKeys = loadEnvExampleKeys(resolvedRoot, config.envExampleFiles);
+  const envExample = loadEnvExampleKeys(resolvedRoot, config.envExampleFiles);
   const { clientEntryFiles, clientReachableFrom } = buildClientReachability(files);
 
   return {
@@ -259,7 +259,8 @@ export function createProjectContext(rootDir: string, config: AuditConfig): Proj
     appDirRelPath,
     files,
     routes,
-    envExampleKeys,
+    envExampleKeys: envExample?.keys ?? null,
+    envExampleFile: envExample?.filename,
     clientReachableFrom,
     clientEntryFiles,
   };

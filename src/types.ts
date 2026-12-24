@@ -106,7 +106,8 @@ export interface ProjectContext {
   appDirRelPath: string | null; // "app" or "src/app"
   files: Map<string, ScannedFile>;
   routes: Map<string, RouteEntry>;
-  envExampleKeys: Set<string> | null; // null when no .env.example exists
+  envExampleKeys: Set<string> | null; // null when no configured example file was read
+  envExampleFile?: string; // matched entry from envExampleFiles
   clientReachableFrom: Map<string, string[]>; // targetRelPath -> shortest chain from a 'use client' file
   clientEntryFiles: Set<string>;
 }

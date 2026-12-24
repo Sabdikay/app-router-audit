@@ -173,6 +173,17 @@ describe("scanProject", () => {
     assert.equal(serverActionFindings.length, 2);
   });
 
+  it("names the matched .env.sample file in missing variable findings", () => {
+    const root = createFixture({
+      ".env.sample": "KNOWN_VAR=\n",
+      "app/config.ts": "export const vars = [process.env.KNOWN_VAR, process.env.MISSING_VAR];",
+    });
+    const result = scanProject({ rootDir: root, onlyRules: ["env-missing-from-example"] });
+    assert.deepEqual(result.findings.map((finding) => finding.message), [
+      "Environment variable 'MISSING_VAR' is referenced in code but missing from .env.sample.",
+    ]);
+  });
+
   it("handles env rules without false positives on public publishable keys", () => {
     const root = createFixture({
       ".env.example": "KNOWN_VAR=\nNEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=\n",
